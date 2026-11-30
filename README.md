@@ -16,3 +16,5 @@ Needs Android 11+.
 - Keeps one finger down on the joystick and re-aims ~3x per second, dragging the hole toward the nearest item.
 - Reads the goal bar at the top and only chases item types still needed (hearts, shoes, lipstick/polish).
 - Ignores water, the "Lv.N" / "POWER" labels and tutorial bubbles.
+- v3: ignores its own joystick graphic and water edges (fixes the hole drifting into the water); falls back to separate taps if continuous touch is cancelled.
+- v3 fixes: ignores its own joystick graphic (it used to steer toward it), better water detection, falls back to separate taps if the continuous touch keeps getting cancelled.

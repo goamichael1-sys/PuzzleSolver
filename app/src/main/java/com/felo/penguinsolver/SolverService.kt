@@ -126,11 +126,15 @@ class SolverService : AccessibilityService() {
     private var lastY = 0f
     private var screenW = 0
     private var screenH = 0
+    private var useContinuous = true
+    private var cancels = 0
 
     private fun startBot() {
         botRunning = true
         lastStroke = null
         latestPlan = null
+        useContinuous = true
+        cancels = 0
         val dm = resources.displayMetrics
         screenW = dm.widthPixels; screenH = dm.heightPixels
         requestShot()
@@ -158,14 +162,7 @@ class SolverService : AccessibilityService() {
                 hb.close()
                 if (bmp != null) {
                     screenW = bmp.width; screenH = bmp.height
-                    val btn = button
-                    latestPlan = if (btn != null && btn.width > 0 && btn.height > 0) {
-                        val loc = IntArray(2)
-                        btn.getLocationOnScreen(loc)
-                        HoleBot.plan(bmp, loc[0], loc[1], loc[0] + btn.width, loc[1] + btn.height)
-                    } else {
-                        HoleBot.plan(bmp)
-                    }
+                    latestPlan = HoleBot.plan(bmp, prefs.getInt("joyY", 72))
                 }
                 shotPending = false
             }
@@ -183,23 +180,25 @@ class SolverService : AccessibilityService() {
         val rad = screenW * 0.12f
         val tx = jx + dx * rad
         val ty = jy + dy * rad
-        val first = lastStroke == null
+        val first = lastStroke == null || !useContinuous
         val path = Path().apply {
             if (first) moveTo(jx, jy) else moveTo(lastX, lastY)
             lineTo(tx, ty)
         }
         val stroke = try {
-            if (first) GestureDescription.StrokeDescription(path, 0, 350, true)
+            if (first) GestureDescription.StrokeDescription(path, 0, 350, useContinuous)
             else lastStroke!!.continueStroke(path, 0, 350, true)
         } catch (e: Exception) { lastStroke = null; ui.postDelayed({ nextSegment() }, 150); return }
         requestShot()
         val ok = dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), object : GestureResultCallback() {
             override fun onCompleted(g: GestureDescription?) {
-                lastStroke = stroke; lastX = tx; lastY = ty
+                cancels = 0
+                lastStroke = if (useContinuous) stroke else null; lastX = tx; lastY = ty
                 ui.post { nextSegment() }
             }
             override fun onCancelled(g: GestureDescription?) {
                 lastStroke = null
+                if (++cancels >= 2) useContinuous = false
                 ui.postDelayed({ nextSegment() }, 150)
             }
         }, null)
